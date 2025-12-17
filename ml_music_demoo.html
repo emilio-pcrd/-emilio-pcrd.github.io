@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pop2Piano ML - Intelligent Piano Arrangement</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @keyframes wave {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(-45deg, #1a1a2e, #16213e, #0f3460, #1a1a2e);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            text-align: center;
+            padding: 40px 20px 20px;
+            position: relative;
+        }
+
+        .title {
+            font-size: 3.5em;
+            font-weight: 900;
+            background: linear-gradient(45deg, #00d4ff, #7c3aed, #ff006e, #00d4ff);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradientShift 8s ease infinite;
+            margin-bottom: 10px;
+            text-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            color: #a0a0a0;
+            margin-bottom: 30px;
+        }
+
+        .nav-links {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 40px;
+        }
+
+        .nav-link {
+            padding: 12px 30px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: #fff;
+            text-decoration: none;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .nav-link:hover {
+            background: rgba(124, 58, 237, 0.3);
+            border-color: #7c3aed;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(124, 58, 237, 0.4);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .demo-section {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px);
+            border-radius: 30px;
+            padding: 40px;
+            margin-bottom: 40px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .example-card {
+            background: linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(0, 212, 255, 0.2));
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .example-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .example-card:hover::before {
+            opacity: 1;
+        }
+
+        .example-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(124, 58, 237, 0.5);
+            border-color: #7c3aed;
+        }
+
+        .example-card.active {
+            border-color: #00d4ff;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.6);
+        }
+
+        .example-title {
+            font-size: 1.3em;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .example-info {
+            color: #a0a0a0;
+            font-size: 0.9em;
+        }
+
+        .visualizer-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .waveform-canvas {
+            width: 100%;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .piano-roll-canvas {
+            width: 100%;
+            height: 400px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .play-button {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #7c3aed, #00d4ff);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 2em;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(124, 58, 237, 0.5);
+        }
+
+        .play-button:hover:not(:disabled) {
+            transform: scale(1.1);
+            box-shadow: 0 15px 40px rgba(124, 58, 237, 0.7);
+        }
+
+        .play-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .progress-container {
+            flex: 1;
+            max-width: 600px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #7c3aed, #00d4ff);
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        .time-display {
+            font-size: 1.1em;
+            color: #00d4ff;
+            font-weight: 600;
+            min-width: 100px;
+        }
+
+        .info-section {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 20px;
+            padding: 30px;
+            margin-top: 40px;
+        }
+
+        .info-title {
+            font-size: 2em;
+            margin-bottom: 20px;
+            color: #00d4ff;
+        }
+
+        .info-text {
+            line-height: 1.8;
+            color: #c0c0c0;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .loading-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .loading-content {
+            text-align: center;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid rgba(0, 212, 255, 0.3);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        .loading-text {
+            color: #00d4ff;
+            font-size: 1.2em;
+            font-weight: 600;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            background: rgba(0, 212, 255, 0.2);
+            border: 1px solid #00d4ff;
+            border-radius: 20px;
+            color: #00d4ff;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .status-badge.error {
+            background: rgba(255, 0, 110, 0.2);
+            border-color: #ff006e;
+            color: #ff006e;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <div class="loading-text" id="loadingText">Processing audio...</div>
+        </div>
+    </div>
+
+    <div class="header">
+        <h1 class="title">Pop2Piano ML</h1>
+        <p class="subtitle">AI-Powered Piano Arrangement Generator</p>
+        
+        <div class="nav-links">
+            <a href="https://colab.research.google.com/" target="_blank" class="nav-link">📓 Colab Demo</a>
+            <a href="https://github.com/yourusername/pop2piano" target="_blank" class="nav-link">📄 Paper</a>
+            <a href="https://github.com/yourusername/pop2piano" target="_blank" class="nav-link">💻 GitHub Code</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="demo-section">
+            <h2 style="margin-bottom: 20px; font-size: 2em;">🎹 Try the Demo</h2>
+            <div id="apiStatus" class="status-badge">Checking API status...</div>
+            
+            <div class="examples-grid" style="margin-top: 30px;">
+                <div class="example-card" data-example="pop">
+                    <div class="example-title">Pop Song</div>
+                    <div class="example-info">Modern pop track</div>
+                </div>
+                <div class="example-card" data-example="rock">
+                    <div class="example-title">Rock Ballad</div>
+                    <div class="example-info">Classic rock style</div>
+                </div>
+                <div class="example-card" data-example="jazz">
+                    <div class="example-title">Jazz Fusion</div>
+                    <div class="example-info">Complex harmonies</div>
+                </div>
+                <div class="example-card" data-example="electronic">
+                    <div class="example-title">Electronic</div>
+                    <div class="example-info">Synth-based track</div>
+                </div>
+            </div>
+
+            <div class="visualizer-container">
+                <canvas class="waveform-canvas" id="waveform"></canvas>
+                <canvas class="piano-roll-canvas" id="pianoRoll"></canvas>
+            </div>
+
+            <div class="controls">
+                <button class="play-button" id="playBtn" disabled>▶</button>
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="time-display" id="timeDisplay">0:00 / 0:30</div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h2 class="info-title">How It Works</h2>
+            <p class="info-text">
+                This model uses a <strong>Diffusion Transformer</strong> conditioned by audio features from the pretrained <strong>MERT model</strong>. 
+                The audio is processed in overlapping 10.24-second chunks, generating latent codes that are decoded into piano roll representations.
+                <br><br>
+                <strong>Pipeline:</strong> Audio chunks → MERT conditioning → Diffusion denoising → VAE decoding → Piano roll → MIDI generation
+                <br><br>
+                The left channel plays the AI-generated piano arrangement, while the right channel plays the original pop song.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - UPDATE THIS WITH YOUR DEPLOYED BACKEND URL
+        const API_URL = 'http://localhost:5000/api';  // Change to your deployed URL
+        
+        // Canvas setup
+        const waveformCanvas = document.getElementById('waveform');
+        const pianoRollCanvas = document.getElementById('pianoRoll');
+        const waveCtx = waveformCanvas.getContext('2d');
+        const pianoCtx = pianoRollCanvas.getContext('2d');
+
+        // Resize canvases
+        function resizeCanvases() {
+            waveformCanvas.width = waveformCanvas.offsetWidth;
+            waveformCanvas.height = waveformCanvas.offsetHeight;
+            pianoRollCanvas.width = pianoRollCanvas.offsetWidth;
+            pianoRollCanvas.height = pianoRollCanvas.offsetHeight;
+        }
+        resizeCanvases();
+        window.addEventListener('resize', resizeCanvases);
+
+        // Demo state
+        let isPlaying = false;
+        let currentTime = 0;
+        let duration = 30;
+        let animationFrame;
+        let selectedExample = null;
+        let audioContext = null;
+        let stereoBuffer = null;
+        let sourceNode = null;
+        let pianoRollData = [];
+
+        // Initialize Web Audio API
+        function initAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Check API health
+        async function checkAPIHealth() {
+            const statusBadge = document.getElementById('apiStatus');
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                
+                if (data.status === 'ok') {
+                    statusBadge.textContent = `✓ API Ready (${data.device})`;
+                    statusBadge.classList.remove('error');
+                    return true;
+                } else {
+                    throw new Error('API not ready');
+                }
+            } catch (error) {
+                statusBadge.textContent = '✗ API Offline - Using Mock Data';
+                statusBadge.classList.add('error');
+                console.error('API health check failed:', error);
+                return false;
+            }
+        }
+
+        // Load example from backend
+        async function loadExample(exampleId) {
+            showLoading('Loading example...');
+            
+            try {
+                const response = await fetch(`${API_URL}/example/${exampleId}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                await loadAudioData(data);
+                hideLoading();
+            } catch (error) {
+                console.error('Failed to load example:', error);
+                // Fallback to mock data
+                pianoRollData = generateMockPianoRoll();
+                hideLoading();
+            }
+        }
+
+        // Load audio data from API response
+        async function loadAudioData(data) {
+            initAudioContext();
+            
+            // Decode stereo audio (piano left, original right)
+            const stereoAudioData = atob(data.piano_audio);
+            const stereoArrayBuffer = new Uint8Array(stereoAudioData.length);
+            for (let i = 0; i < stereoAudioData.length; i++) {
+                stereoArrayBuffer[i] = stereoAudioData.charCodeAt(i);
+            }
+            
+            stereoBuffer = await audioContext.decodeAudioData(stereoArrayBuffer.buffer);
+            duration = data.duration || 30;
+            pianoRollData = data.piano_roll || [];
+            
+            document.getElementById('playBtn').disabled = false;
+        }
+
+        // Mock piano roll data (fallback)
+        function generateMockPianoRoll() {
+            const notes = [];
+            const numNotes = 50;
+            for (let i = 0; i < numNotes; i++) {
+                notes.push({
+                    pitch: Math.floor(Math.random() * 60) + 20,
+                    start: Math.random() * 30,
+                    duration: Math.random() * 2 + 0.5,
+                    velocity: Math.random() * 0.5 + 0.5
+                });
+            }
+            return notes.sort((a, b) => a.start - b.start);
+        }
+
+        // Draw waveform
+        function drawWaveform(progress) {
+            waveCtx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            waveCtx.fillRect(0, 0, waveformCanvas.width, waveformCanvas.height);
+            
+            const centerY = waveformCanvas.height / 2;
+            const numBars = 100;
+            const barWidth = waveformCanvas.width / numBars;
+            
+            for (let i = 0; i < numBars; i++) {
+                const x = i * barWidth;
+                const height = Math.sin(i * 0.5 + currentTime * 5) * 30 + 
+                              Math.sin(i * 0.2 + currentTime * 3) * 20;
+                
+                const gradient = waveCtx.createLinearGradient(x, centerY - Math.abs(height), x, centerY + Math.abs(height));
+                gradient.addColorStop(0, '#7c3aed');
+                gradient.addColorStop(0.5, '#00d4ff');
+                gradient.addColorStop(1, '#7c3aed');
+                
+                waveCtx.fillStyle = gradient;
+                waveCtx.fillRect(x, centerY - Math.abs(height), barWidth - 2, Math.abs(height) * 2);
+            }
+
+            // Progress line
+            const progressX = (progress / duration) * waveformCanvas.width;
+            waveCtx.strokeStyle = '#ff006e';
+            waveCtx.lineWidth = 3;
+            waveCtx.beginPath();
+            waveCtx.moveTo(progressX, 0);
+            waveCtx.lineTo(progressX, waveformCanvas.height);
+            waveCtx.stroke();
+        }
+
+        // Draw piano roll
+        function drawPianoRoll(progress) {
+            pianoCtx.fillStyle = 'rgba(0, 0, 0, 0.9)';
+            pianoCtx.fillRect(0, 0, pianoRollCanvas.width, pianoRollCanvas.height);
+            
+            // Draw grid
+            pianoCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            pianoCtx.lineWidth = 1;
+            const numHLines = 12;
+            for (let i = 0; i <= numHLines; i++) {
+                const y = (i / numHLines) * pianoRollCanvas.height;
+                pianoCtx.beginPath();
+                pianoCtx.moveTo(0, y);
+                pianoCtx.lineTo(pianoRollCanvas.width, y);
+                pianoCtx.stroke();
+            }
+
+            // Draw notes
+            const pixelsPerSecond = pianoRollCanvas.width / duration;
+            const windowStart = Math.max(0, progress - 5);
+            const windowEnd = Math.min(duration, progress + 10);
+
+            pianoRollData.forEach(note => {
+                if (note.start + note.duration < windowStart || note.start > windowEnd) return;
+                
+                const x = (note.start - windowStart) * pixelsPerSecond * (duration / 15);
+                const width = note.duration * pixelsPerSecond * (duration / 15);
+                const y = pianoRollCanvas.height - ((note.pitch - 20) / 60) * pianoRollCanvas.height;
+                const height = pianoRollCanvas.height / 60;
+
+                const isActive = progress >= note.start && progress <= note.start + note.duration;
+                
+                if (isActive) {
+                    pianoCtx.fillStyle = `rgba(0, 212, 255, ${note.velocity})`;
+                    pianoCtx.shadowBlur = 15;
+                    pianoCtx.shadowColor = '#00d4ff';
+                } else {
+                    pianoCtx.fillStyle = `rgba(124, 58, 237, ${note.velocity * 0.7})`;
+                    pianoCtx.shadowBlur = 0;
+                }
+                
+                pianoCtx.fillRect(x, y, Math.max(width, 3), height);
+            });
+
+            // Current time line
+            const currentX = (progress - windowStart) * pixelsPerSecond * (duration / 15);
+            pianoCtx.strokeStyle = '#ff006e';
+            pianoCtx.lineWidth = 3;
+            pianoCtx.shadowBlur = 10;
+            pianoCtx.shadowColor = '#ff006e';
+            pianoCtx.beginPath();
+            pianoCtx.moveTo(currentX, 0);
+            pianoCtx.lineTo(currentX, pianoRollCanvas.height);
+            pianoCtx.stroke();
+            pianoCtx.shadowBlur = 0;
+        }
+
+        // Animation loop
+        function animate() {
+            if (isPlaying && audioContext) {
+                currentTime = audioContext.currentTime - (sourceNode.startTime || 0);
+                
+                if (currentTime >= duration) {
+                    stopPlayback();
+                    return;
+                }
+                
+                updateDisplay();
+                drawWaveform(currentTime);
+                drawPianoRoll(currentTime);
+                
+                animationFrame = requestAnimationFrame(animate);
+            }
+        }
+
+        function updateDisplay() {
+            const mins = Math.floor(currentTime / 60);
+            const secs = Math.floor(currentTime % 60);
+            const totalMins = Math.floor(duration / 60);
+            const totalSecs = Math.floor(duration % 60);
+            document.getElementById('timeDisplay').textContent = 
+                `${mins}:${secs.toString().padStart(2, '0')} / ${totalMins}:${totalSecs.toString().padStart(2, '0')}`;
+            
+            const progress = (currentTime / duration) * 100;
+            document.getElementById('progressBar').style.width = progress + '%';
+        }
+
+        function startPlayback() {
+            if (!selectedExample || !stereoBuffer) {
+                alert('Please select an example first!');
+                return;
+            }
+            
+            initAudioContext();
+            
+            // Create source node
+            sourceNode = audioContext.createBufferSource();
+            sourceNode.buffer = stereoBuffer;
+            sourceNode.connect(audioContext.destination);
+            sourceNode.startTime = audioContext.currentTime - currentTime;
+            sourceNode.start(0, currentTime);
+            
+            isPlaying = true;
+            document.getElementById('playBtn').textContent = '⏸';
+            animate();
+        }
+
+        function stopPlayback() {
+            if (sourceNode) {
+                sourceNode.stop();
+                sourceNode = null;
+            }
+            isPlaying = false;
+            document.getElementById('playBtn').textContent = '▶';
+            cancelAnimationFrame(animationFrame);
+        }
+
+        // Controls
+        document.getElementById('playBtn').addEventListener('click', () => {
+            if (isPlaying) {
+                stopPlayback();
+            } else {
+                startPlayback();
+            }
+        });
+
+        document.getElementById('progressContainer').addEventListener('click', (e) => {
+            const rect = e.target.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const newTime = (x / rect.width) * duration;
+            currentTime = Math.max(0, Math.min(duration, newTime));
+            
+            if (isPlaying) {
+                stopPlayback();
+                startPlayback();
+            }
+            
+            updateDisplay();
+            drawWaveform(currentTime);
+            drawPianoRoll(currentTime);
+        });
+
+        // Example selection
+        document.querySelectorAll('.example-card').forEach(card => {
+            card.addEventListener('click', async () => {
+                document.querySelectorAll('.example-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                selectedExample = card.dataset.example;
+                
+                // Stop current playback
+                if (isPlaying) {
+                    stopPlayback();
+                }
+                
+                // Reset
+                currentTime = 0;
+                updateDisplay();
+                
+                // Load example
+                await loadExample(selectedExample);
+                drawWaveform(0);
+                drawPianoRoll(0);
+            });
+        });
+
+        // Loading overlay
+        function showLoading(text) {
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('loadingOverlay').classList.add('active');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.remove('active');
+        }
+
+        // Initial setup
+        (async () => {
+            const apiReady = await checkAPIHealth();
+            
+            if (!apiReady) {
+                // Use mock data
+                pianoRollData = generateMockPianoRoll();
+            }
+            
+            drawWaveform(0);
+            drawPianoRoll(0);
+        })();
+    </script>
+</body>
+</html>
